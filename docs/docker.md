@@ -127,17 +127,17 @@ All published tags are **mutable**, including the version-suffixed ones:
 For reproducible production deployments pin by digest:
 
 ```bash
-docker pull xolegator/pinba-engine@sha256:1217eefbd982ca7a7571f3363df79980a23b3eeb90e04b6dd295dc35b9f592a2 # 8.4 channel
+docker pull xolegator/pinba-engine@sha256:30800bbe6212da54fcaabfd04247c755761434c00995daec1086c03f0142c3e1 # 8.4 channel
 ```
 
 Current digests, updated automatically by CI on every image rebuild:
 
 | Channel | Digest |
 |---|---|
-| `8.0` | `sha256:6560ff86bf22279b4987a6e05ba8c78fef14fba45220ce8d2bc4bdd2e01a645a` |
-| `8.4` | `sha256:1217eefbd982ca7a7571f3363df79980a23b3eeb90e04b6dd295dc35b9f592a2` |
-| `mariadb-10.11` | `sha256:2e605bb5540d9228cf5a4ae89634640ed4034db563d38179cd89560ca28a0225` |
-| `mariadb-11.8` | `sha256:d5fbf7b729ced137103726b8b6544d1f589ddd1e3537d22f7bf70dacd43486e9` |
+| `8.0` | `sha256:5e587d0ea916b6eefcc69cb7ec19e0a7fd96dffdab426173f6e32773dba03ce0` |
+| `8.4` | `sha256:30800bbe6212da54fcaabfd04247c755761434c00995daec1086c03f0142c3e1` |
+| `mariadb-10.11` | `sha256:09f241d9b6e3256fabc3c96f430b9aab802366b4508c69a20526a0cb66b12d10` |
+| `mariadb-11.8` | `sha256:6a22f53cb846d9cf5edf690e99c4f2f016492f667b669239ded050827c89f4f6` |
 
 To resolve a digest yourself:
 
