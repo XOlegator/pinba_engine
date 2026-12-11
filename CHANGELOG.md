@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.1](https://github.com/XOlegator/pinba_engine/compare/v2.12.0...v2.12.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **engine:** release table shares safely ([#110](https://github.com/XOlegator/pinba_engine/issues/110)) ([460e1fc](https://github.com/XOlegator/pinba_engine/commit/460e1fcf791d261c53711523e0bb5bc4265b125e))
+
 ## [2.12.0](https://github.com/XOlegator/pinba_engine/compare/v2.11.8...v2.12.0) (2026-10-18)
 
 
