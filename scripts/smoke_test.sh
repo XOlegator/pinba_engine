@@ -41,6 +41,17 @@ status=$(${MYSQL} -e "SELECT PLUGIN_STATUS FROM INFORMATION_SCHEMA.PLUGINS WHERE
 [[ "${status}" == "ACTIVE" ]] || fail "PINBA plugin not ACTIVE (got: '${status}')"
 pass "plugin ACTIVE"
 
+# Closing and reopening a table must release its share with the allocator that
+# created it. Exercise this explicitly because DROP alone may use cached shares.
+for _ in {1..10}; do
+    ${MYSQL} "${DB}" -e "CREATE TABLE \`_smoke_share_lifecycle\` (req_count INT) ENGINE=PINBA COMMENT='info';
+        SELECT * FROM \`_smoke_share_lifecycle\`;
+        FLUSH TABLES \`_smoke_share_lifecycle\`;
+        SELECT * FROM \`_smoke_share_lifecycle\`;
+        DROP TABLE \`_smoke_share_lifecycle\`;" >/dev/null
+done
+pass "table shares survive repeated close and drop"
+
 # ── 2. Core virtual tables readable ─────────────────────────────────────────
 for tbl in info status request tag timer timertag active_reports; do
     row=$(${MYSQL} "${DB}" -e "SELECT COUNT(*) FROM ${tbl};" 2>/dev/null | head -1)
