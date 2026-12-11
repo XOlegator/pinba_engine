@@ -97,6 +97,43 @@ jobs:
             | sort -u \
             | xargs clang-tidy --quiet -p build
 
+  mysql-runtime-share-lifecycle:
+    name: MySQL ${{ matrix.series }} table share lifecycle
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: '8.0'
+            dockerfile: Dockerfile.mysql80
+          - series: '8.4'
+            dockerfile: Dockerfile.mysql84
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test the plugin in MySQL
+        run: |
+          set -euo pipefail
+          docker build -f '${{ matrix.dockerfile }}' -t pinba-ci-share .
+          docker run -d --name pinba-ci-share -e MYSQL_ROOT_PASSWORD=smoke \
+            -e MYSQL_DATABASE=pinba pinba-ci-share
+          trap 'docker logs pinba-ci-share; docker rm -f pinba-ci-share' EXIT
+          ready=0
+          for _ in $(seq 1 120); do
+            if docker exec pinba-ci-share mysql -uroot -psmoke -N \
+              -e "SELECT PLUGIN_STATUS FROM INFORMATION_SCHEMA.PLUGINS WHERE PLUGIN_NAME='PINBA'" 2>/dev/null | grep -qx ACTIVE; then
+              ready=1
+              break
+            fi
+            if [[ "$(docker inspect -f '{{.State.Status}}' pinba-ci-share)" != running ]]; then
+              break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == 1 ]]
+          printf '#!/bin/sh\nexec docker exec -i pinba-ci-share mysql -uroot -psmoke "$@"\n' > /tmp/pinba-ci-client
+          chmod +x /tmp/pinba-ci-client
+          python3 -B scripts/share_allocator_test.py --mysql-client=/tmp/pinba-ci-client
+
   build-test-mariadb:
     name: Build & load (MariaDB ${{ matrix.mariadb-series }})
     runs-on: ${{ matrix.runner }}

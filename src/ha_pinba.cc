@@ -68,23 +68,6 @@
 /* MySQL 8.x <-> MariaDB server-API shims; must follow the server headers above. */
 #include "pinba_maria_compat.h"
 
-/* The PINBA_SHARE is allocated with my_multi_malloc() (the server allocator) and
-   released via pinba_free() below. It must therefore be freed with the matching
-   my_free(). The historical MySQL code redefines my_free to plain free(), which
-   MySQL happens to tolerate; on MariaDB the server allocator prepends bookkeeping
-   to each block, so a plain free() is an invalid free that aborts the server on
-   table teardown (ha_pinba::close -> free_share). Keep the legacy MySQL behaviour,
-   but on MariaDB use the real my_free() that pairs with my_multi_malloc(). */
-#ifndef MARIADB_BASE_VERSION
-#ifdef my_free
-#undef my_free
-#endif
-#define my_free free
-#endif
-
-static PSI_memory_key pinba_key_memory_share;
-#define pinba_free(a, b) my_free(a)
-
 /* Global variables */
 static unsigned long long ingest_dictionary_words_limit_var = 0;
 static unsigned long long ingest_dictionary_bytes_limit_var = 0;
@@ -132,13 +115,6 @@ static handler *pinba_create_handler(handlerton *hton, TABLE_SHARE *table, bool 
 static void pinba_share_destroy(PINBA_SHARE *share);
 
 #if defined(HAVE_PSI_INTERFACE)
-[[maybe_unused]] static PSI_memory_info all_pinba_memory[] = {
-#ifdef MARIADB_BASE_VERSION
-    {&pinba_key_memory_share, "pinba_share", 0}};
-#else
-    {&pinba_key_memory_share, "pinba_share", 0, 0, nullptr}};
-#endif
-
 void init_pinba_psi_keys() {}
 #endif
 
@@ -2065,16 +2041,14 @@ static PINBA_SHARE *get_share(const char *table_name, TABLE *table) /* {{{ */
       return nullptr;
     }
 
-#ifdef HAVE_PSI_INTERFACE
-    if (!my_multi_malloc(pinba_key_memory_share, MYF(MY_WME | MY_ZEROFILL), &share, sizeof(*share),
-                         &tmp_name, length + 1, NullS)) {
-#else
-    if (!my_multi_malloc(MYF(MY_WME | MY_ZEROFILL), &share, sizeof(*share), &tmp_name, length + 1,
-                         NullS)) {
-#endif
+    // Use one allocator for both allocation and release on MySQL and MariaDB.
+    // The server's allocation-service symbols are not exported by all builds.
+    if (length > SIZE_MAX - sizeof(*share) - 1 ||
+        !(share = static_cast<PINBA_SHARE *>(calloc(1, sizeof(*share) + length + 1)))) {
       pthread_mutex_unlock(&D->share_mutex);
       return nullptr;
     }
+    tmp_name = reinterpret_cast<char *>(share + 1);
 
     if (pinba_parse_params(table, type, share) < 0) {
       goto error;
@@ -2112,7 +2086,7 @@ static PINBA_SHARE *get_share(const char *table_name, TABLE *table) /* {{{ */
 error:
   pinba_share_destroy(share);
   pthread_mutex_unlock(&D->share_mutex);
-  pinba_free((unsigned char *)share, MYF(0));
+  free(share);
 
   return nullptr;
 }
@@ -2160,7 +2134,7 @@ static int free_share(PINBA_SHARE *share) /* {{{ */
     pinba_share_destroy(share);
     pinba_open_tables.erase(std::string(share->table_name, share->table_name_length));
     thr_lock_delete(&share->lock);
-    pinba_free((unsigned char *)share, MYF(0));
+    free(share);
   }
   pthread_mutex_unlock(&D->share_mutex);
 
