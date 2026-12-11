@@ -119,7 +119,7 @@ jobs:
           trap 'docker logs pinba-ci-share; docker rm -f pinba-ci-share' EXIT
           ready=0
           for _ in $(seq 1 120); do
-            if docker exec pinba-ci-share mysql -uroot -psmoke -N \
+            if docker exec pinba-ci-share mysql -h127.0.0.1 -uroot -psmoke -N \
               -e "SELECT PLUGIN_STATUS FROM INFORMATION_SCHEMA.PLUGINS WHERE PLUGIN_NAME='PINBA'" 2>/dev/null | grep -qx ACTIVE; then
               ready=1
               break
@@ -130,7 +130,7 @@ jobs:
             sleep 2
           done
           [[ "$ready" == 1 ]]
-          printf '#!/bin/sh\nexec docker exec -i pinba-ci-share mysql -uroot -psmoke "$@"\n' > /tmp/pinba-ci-client
+          printf '#!/bin/sh\nexec docker exec -i pinba-ci-share mysql -h127.0.0.1 -uroot -psmoke "$@"\n' > /tmp/pinba-ci-client
           chmod +x /tmp/pinba-ci-client
           python3 -B scripts/share_allocator_test.py --mysql-client=/tmp/pinba-ci-client
 
