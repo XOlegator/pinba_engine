@@ -1,3 +1,9 @@
+pinba-engine (2.12.1-1) noble; urgency=medium
+
+  * engine: release table shares safely
+
+ -- Oleg Ekhlakov <o.ekhlakov@protonmail.com>  Fri, 11 Dec 2026 20:52:02 +0000
+
 pinba-engine (2.12.0-1) noble; urgency=medium
 
   * engine: harden ingestion, memory ownership and runtime diagnostics
