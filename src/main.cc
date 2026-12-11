@@ -232,6 +232,18 @@ int pinba_collector_init(const pinba_daemon_settings &settings) /* {{{ */
     pinba_collector_shutdown();
     return P_FAILURE;
   };
+  unsigned char snapshot_random[16];
+  FILE *random_file = fopen("/dev/urandom", "rb");
+  if (random_file != nullptr) {
+    const size_t bytes = fread(snapshot_random, 1, sizeof(snapshot_random), random_file);
+    fclose(random_file);
+    if (bytes == sizeof(snapshot_random)) {
+      for (size_t n = 0; n < sizeof(snapshot_random); ++n) {
+        snprintf(D->snapshot_instance + n * 2, 3, "%02x", snapshot_random[n]);
+      }
+    }
+  }
+
   if (pthread_rwlockattr_init(&attr) != 0) {
     return fail();
   }

@@ -333,6 +333,7 @@ typedef struct _pinba_daemon { /* {{{ */
   pthread_rwlock_t words_lock;
   pinba_socket *collector_socket;
   size_t request_pool_counter;
+  char snapshot_instance[33];
   pinba_pool request_pool;
   pinba_pool timer_pool;
   pthread_mutex_t temp_mutex;
