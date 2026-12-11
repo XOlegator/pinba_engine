@@ -3583,6 +3583,22 @@ retry_again:
           (*field)->set_notnull();
           (*field)->store(record.time.tv_sec);
           break;
+        case 17: /* snapshot sequence */
+          if (D->snapshot_instance[0]) {
+            (*field)->set_notnull();
+            (*field)->store(static_cast<longlong>(record.counter), true);
+          } else {
+            (*field)->set_null();
+          }
+          break;
+        case 18: /* collector instance */
+          if (D->snapshot_instance[0]) {
+            (*field)->set_notnull();
+            (*field)->store(D->snapshot_instance, 32, &my_charset_bin);
+          } else {
+            (*field)->set_null();
+          }
+          break;
         default:
           (*field)->set_null();
           break;
@@ -3861,6 +3877,74 @@ inline int ha_pinba::tags_fetch_row_by_name(unsigned char *, char *name) /* {{{ 
 }
 /* }}} */
 
+// Caller holds collector_lock, so each returned row belongs to one live request.
+static void pinba_store_timer_snapshot_field(Field *field, uint column, pinba_timer_record *timer,
+                                             pinba_stats_record *record, size_t position) {
+  if (!D->snapshot_instance[0] || !record->active) {
+    field->set_null();
+    return;
+  }
+  switch (column) {
+    case 3:
+      field->set_notnull();
+      field->store(static_cast<longlong>(timer->request_id), true);
+      break;
+    case 4:
+      field->set_notnull();
+      field->store(static_cast<longlong>(record->counter), true);
+      break;
+    case 5:
+      field->set_notnull();
+      field->store(record->data.server_name, record->data.server_name_len, &my_charset_bin);
+      break;
+    case 6:
+      field->set_notnull();
+      field->store(record->data.hostname, record->data.hostname_len, &my_charset_bin);
+      break;
+    case 7:
+      field->set_notnull();
+      field->store(record->time.tv_sec);
+      break;
+    case 8:
+      field->set_notnull();
+      field->store(timeval_to_float(timer->value));
+      break;
+    case 9:
+      field->set_notnull();
+      field->store(timer->hit_count);
+      break;
+    case 10: {
+      pinba_tag *tag = pinba_tag_get_by_id(timer->tag_ids[position]);
+      if (tag != nullptr) {
+        field->set_notnull();
+        field->store(tag->name, tag->name_len, &my_charset_bin);
+      } else {
+        field->set_null();
+      }
+      break;
+    }
+    case 11:
+      field->set_notnull();
+      field->store(D->snapshot_instance, 32, &my_charset_bin);
+      break;
+    case 12:
+      field->set_notnull();
+      field->store(timeval_to_float(timer->ru_utime));
+      break;
+    case 13:
+      field->set_notnull();
+      field->store(timeval_to_float(timer->ru_stime));
+      break;
+    case 14:
+      field->set_notnull();
+      field->store(timer->tag_num);
+      break;
+    default:
+      field->set_null();
+      break;
+  }
+}
+
 inline int ha_pinba::tag_values_fetch_next(unsigned char *, size_t *index,
                                            size_t *position) /* {{{ */
 {
@@ -3883,7 +3967,7 @@ retry_next:
     (*position) = 0;
   }
 
-  if (*index == (timer_pool->size - 1)) {
+  if (*index == timer_pool->size) {
     *index = 0;
   }
 
@@ -3920,7 +4004,13 @@ retry_next:
                           &my_charset_bin);
           break;
         default:
-          (*field)->set_null();
+          if (timer->request_id < D->request_pool.size) {
+            pinba_store_timer_snapshot_field(*field, PINBA_FIELD_INDEX(*field), timer,
+                                             REQ_POOL(&D->request_pool) + timer->request_id,
+                                             *position);
+          } else {
+            (*field)->set_null();
+          }
           break;
       }
     }
@@ -3944,10 +4034,6 @@ inline int ha_pinba::tag_values_fetch_by_timer_id(unsigned char *) /* {{{ */
   DBUG_ENTER("ha_pinba::tag_values_fetch_by_timer_id");
 
   pthread_rwlock_rdlock(&D->collector_lock);
-
-  if (this_index[0].ival == (timer_pool->size - 1)) {
-    this_index[0].ival = 0;
-  }
 
   if (this_index[0].ival == timer_pool->in ||
       this_index[0].ival >= (unsigned int)timer_pool->size || timer_pool->in == timer_pool->out) {
@@ -3988,7 +4074,8 @@ inline int ha_pinba::tag_values_fetch_by_timer_id(unsigned char *) /* {{{ */
                           timer->tag_values[this_index[0].position]->len, &my_charset_bin);
           break;
         default:
-          (*field)->set_null();
+          pinba_store_timer_snapshot_field(*field, PINBA_FIELD_INDEX(*field), timer, record,
+                                           this_index[0].position);
           break;
       }
     }
